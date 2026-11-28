@@ -59,6 +59,14 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
+    def create_error_message(self, missing: list[str]) -> str:
+        """登记失败时的可读提示；有特殊校验的模块可以覆盖。"""
+        return f"缺少必填字段：{'、'.join(missing)}"
+
+    def create_success_message(self, entry: dict[str, Any]) -> str:
+        """登记成功时的提示；需要回显单号等信息的模块可以覆盖。"""
+        return f"{self.ENTITY}已登记"
+
     def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:

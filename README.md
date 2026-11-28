@@ -11,7 +11,7 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              业务模块配置（含待归类访谈回执）
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -63,11 +63,32 @@ npm run dev
 | 展览策划 | `exhibition` | 展览活动 | 展览主题、展出地点、展期起止 |
 | 资助经费 | `grant_fund` | 经费申请 | 申请项目、资助来源、获批金额 |
 | 田野调查 | `field_survey` | 调查记录 | 调查地点、调查日期、访谈对象 |
+| 待归类访谈回执 | `interview_receipt` | 访谈回执 | 受理号、采集凭证、原录音编号、交付编号 |
 | 数字化采集 | `digitization` | 数字资源 | 资源类型、采集设备、分辨率规格 |
 | 出版成果 | `publication` | 出版物 | 出版物名称、编著者、出版社 |
 | 知识产权 | `ip_right` | 权属登记 | 权利类型、权利人、登记日期 |
 | 传承评估 | `evaluation` | 评估报告 | 评估对象、评估周期、评分结果 |
 | 濒危抢救 | `emer_rescue` | 抢救项目 | 濒危等级、抢救方案、实施团队 |
+
+## 待归类访谈回执
+
+抢录到的口述常常没有马上可用的技艺分类。`interview_receipt` 模块把这段流程显式化：
+
+- **两个提交入口**：`POST /api/cross/interview/claims`。带 `survey_id` 是田野调查入口，
+  只带 `recording_no` 是待归类接收入口；两个入口共用同一份原始录音台账，
+  同一段录音的 `原录音编号` 只登记一次。
+- **数字化接收**：`POST /api/cross/interview/receipts/{id}/receive` 或
+  `POST /api/cross/interview/receipts/by-voucher/{voucher}/receive`。门类已确认的
+  归入「已确认访谈」，未确认的归入「待复核区」，并生成 `交付编号`。
+- **编目**：`POST /api/cross/interview/receipts/{id}/catalog`。门类不是「已确认」
+  一律拒绝，不会进入正式门类目录。
+- **撤销与重办**：`POST .../revoke` 只解除本次认领，调查记录和原始录音保留；
+  `POST .../resubmit` 用同一 `原录音编号` 重办。
+- **回查**：`GET /api/cross/interview/lookup?recording_no=...` 凭原编号查看全部认领、
+  签收状态和交付编号；`GET /api/cross/interview/delivery/{delivery_no}` 凭交付编号寻回原件。
+
+示例数据里已有竹编（已确认）和藤编（待确认）两个门类，以及同一位艺人阿竹的
+录音 `REC-2026-0001`，可直接从页面「待归类访谈回执」或「数字化采集」模块进入办理台。
 
 ## 约定
 

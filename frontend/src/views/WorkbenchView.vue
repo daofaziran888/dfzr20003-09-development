@@ -73,12 +73,16 @@
       </tbody>
     </table>
 
-    <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
-      <form class="modal" @submit.prevent="submitCreate">
+    <InterviewReceiptPanel
+      v-if="showInterviewPanel"
+      @changed="reload"
+    />
+
+    <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">      <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
         <label v-for="field in meta.fields" :key="field" class="create-field">
           <span>{{ field }}</span>
-          <input v-model="createValues[field]" :data-testid="`create-${field}`" required />
+          <input v-model="createValues[field]" :data-testid="`create-${field}`" :required="requiredFields.includes(field)" />
         </label>
         <div class="page-actions">
           <button class="btn" type="button" @click="showCreate = false">取消</button>
@@ -131,6 +135,7 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import { fetchJson } from '@/api/client'
+import InterviewReceiptPanel from '@/views/InterviewReceiptPanel.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -140,6 +145,7 @@ const total = ref(0)
 const errorMessage = ref('')
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
+const requiredFields = meta.requiredFields ?? meta.fields
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
@@ -154,6 +160,11 @@ const chainEdges = ref<any[]>([])
 
 const showHeritageChainButton = computed(() =>
   ['skill_card', 'artisan'].includes(meta.key)
+)
+// 待归类访谈回执和田野调查都在这里露出办理台：调查员登记回执，
+// 采集团队凭采集凭证接收素材。
+const showInterviewPanel = computed(() =>
+  ['interview_receipt', 'field_survey', 'digitization'].includes(meta.key)
 )
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },

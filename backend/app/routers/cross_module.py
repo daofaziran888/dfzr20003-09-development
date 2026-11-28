@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.services import pipeline
+from app.services import interview_receipt, pipeline
 
 router = APIRouter(prefix="/api/cross", tags=["跨模块业务"])
 
@@ -183,3 +183,107 @@ def get_heritage_chain(skill_card_id: int | None = None, artisan_id: int | None 
 def get_overview_with_refs() -> dict[str, Any]:
     """返回带跨模块引用信息的总览。"""
     return pipeline.module_overview_with_refs()
+
+# ── 待归类访谈：两个提交入口、接收、编目、撤销、回查 ─────────────
+
+class InterviewClaimPayload(BaseModel):
+    recording_no: str
+    interviewee: str = ""
+    survey_id: int | None = None
+    category_id: int | None = None
+    category_name: str = ""
+    investigator: str = ""
+    note: str = ""
+    duration: str = ""
+
+
+@router.post("/interview/claims")
+def submit_interview_claim(payload: InterviewClaimPayload) -> dict[str, Any]:
+    """提交访谈认领（两个入口共用）。
+
+    - 田野调查入口：survey_id + 已确认门类；
+    - 待归类入口：只带原录音编号和（可选）分类更正。
+    """
+    result = interview_receipt.submit_claim(
+        recording_no=payload.recording_no,
+        interviewee=payload.interviewee,
+        survey_id=payload.survey_id,
+        category_id=payload.category_id,
+        category_name=payload.category_name,
+        investigator=payload.investigator,
+        note=payload.note,
+        duration=payload.duration,
+    )
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.post("/interview/receipts/{receipt_id}/receive")
+def receive_interview(receipt_id: int, operator: str = "") -> dict[str, Any]:
+    """数字化采集接收素材，生成交付编号并归入已确认访谈或待复核区。"""
+    result = interview_receipt.receive(receipt_id=receipt_id, operator=operator)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.post("/interview/receipts/by-voucher/{voucher}/receive")
+def receive_interview_by_voucher(voucher: str, operator: str = "") -> dict[str, Any]:
+    """采集团队只拿到待归类采集凭证时，按凭证接收。"""
+    result = interview_receipt.receive(voucher=voucher, operator=operator)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.post("/interview/receipts/{receipt_id}/catalog")
+def catalog_interview(receipt_id: int) -> dict[str, Any]:
+    """编目到正式门类目录；门类未确认时拒绝。"""
+    result = interview_receipt.catalog(receipt_id=receipt_id)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.post("/interview/receipts/{receipt_id}/revoke")
+def revoke_interview(receipt_id: int, reason: str = "") -> dict[str, Any]:
+    """撤销归类：只解除本次认领，不删除调查记录和原始录音。"""
+    result = interview_receipt.revoke(receipt_id, reason=reason)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.post("/interview/receipts/{receipt_id}/resubmit")
+def resubmit_interview(receipt_id: int, investigator: str = "", note: str = "") -> dict[str, Any]:
+    """撤销后重新提交同一段录音。"""
+    result = interview_receipt.resubmit(receipt_id, investigator=investigator, note=note)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.get("/interview/lookup")
+def lookup_interview(recording_no: str) -> dict[str, Any]:
+    """凭原录音编号回查：认领历史、签收状态、交付编号和可读信息。"""
+    result = interview_receipt.lookup(recording_no)
+    if not result["ok"]:
+        raise HTTPException(status_code=404, detail=result["message"])
+    return result
+
+
+@router.get("/interview/delivery/{delivery_no}")
+def lookup_delivery(delivery_no: str) -> dict[str, Any]:
+    """凭交付编号寻回原件。"""
+    result = interview_receipt.lookup_delivery(delivery_no)
+    if not result["ok"]:
+        raise HTTPException(status_code=404, detail=result["message"])
+    return result
+
+
+@router.get("/interview/catalog")
+def list_formal_catalog(category_id: int | None = None) -> dict[str, Any]:
+    """正式门类目录清单。"""
+    items = interview_receipt.list_catalog(category_id)
+    return {"items": items, "total": len(items)}

@@ -6,13 +6,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.seed import SEED_ROWS
+from app.seed import SEED_AUX, SEED_ROWS
 
 
 class Store:
     def __init__(self) -> None:
         self._tables: dict[str, list[dict[str, Any]]] = {
             name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
+        }
+        # 辅助台账（原始录音、认领、正式门类目录）不参与业务模块列表，
+        # 但仍按同样的方式支持查询和写入。
+        self._aux: dict[str, list[dict[str, Any]]] = {
+            name: [dict(row) for row in rows] for name, rows in SEED_AUX.items()
         }
 
     def module_names(self) -> list[str]:
@@ -21,8 +26,17 @@ class Store:
     def rows(self, module: str) -> list[dict[str, Any]]:
         return self._tables.setdefault(module, [])
 
+    def aux_rows(self, name: str) -> list[dict[str, Any]]:
+        return self._aux.setdefault(name, [])
+
     def find(self, module: str, entry_id: int) -> dict[str, Any] | None:
         for row in self.rows(module):
+            if int(row.get("id", 0)) == entry_id:
+                return row
+        return None
+
+    def find_aux(self, name: str, entry_id: int) -> dict[str, Any] | None:
+        for row in self.aux_rows(name):
             if int(row.get("id", 0)) == entry_id:
                 return row
         return None
